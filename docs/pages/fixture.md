@@ -103,6 +103,13 @@ approximately. This is because Planck.js uses an iterative solver. Planck.js
 also uses inelastic collisions when the collision velocity is small.
 This is done to prevent jitter. See `Settings.velocityThreshold`.
 
+The threshold can be overridden per fixture with the fixture's
+`restitutionThreshold` option. A contact uses the smaller threshold of its
+two fixtures, so setting it to `0` on a buffer beam makes even slow impacts
+bounce elastically while ordinary surfaces keep the default
+`Settings.velocityThreshold` behavior. It can also be overridden per contact
+using `contact.setRestitutionThreshold`.
+
 ### Filtering
 Collision filtering allows you to prevent collision between fixtures.
 For example, say you make a character that rides a bicycle. You want the

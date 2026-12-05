@@ -16,6 +16,7 @@ import { Body, MassData } from "./Body";
 import { BroadPhase } from "../collision/BroadPhase";
 import { TransformValue } from "../common/Transform";
 import { Style } from "../util/Testbed";
+import { SettingsInternal as Settings } from "../Settings";
 
 /** @internal */ const _ASSERT = typeof ASSERT === "undefined" ? false : ASSERT;
 
@@ -37,6 +38,13 @@ export interface FixtureOpt {
    * The restitution (elasticity) usually in the range [0,1]
    */
   restitution?: number;
+  /**
+   * The minimum relative linear velocity at which a collision with this
+   * fixture is treated as elastic. Contacts use the smaller threshold of the
+   * two fixtures. Set to 0 so that contacts are elastic at any speed, e.g. for
+   * a buffer beam that bounces slow bodies back.
+   */
+  restitutionThreshold?: number;
   /**
    * The density, usually in kg/m^2
    */
@@ -107,6 +115,7 @@ export class Fixture {
   /** @internal */ m_body: Body;
   /** @internal */ m_friction: number;
   /** @internal */ m_restitution: number;
+  /** @internal */ m_restitutionThreshold: number;
   /** @internal */ m_density: number;
   /** @internal */ m_isSensor: boolean;
   /** @internal */ m_filterGroupIndex: number;
@@ -143,6 +152,10 @@ export class Fixture {
 
     this.m_friction = def.friction;
     this.m_restitution = def.restitution;
+    // Read Settings at construction time so a runtime change of
+    // Settings.velocityThreshold still reaches newly created fixtures.
+    this.m_restitutionThreshold =
+      def.restitutionThreshold === undefined ? Settings.velocityThreshold : def.restitutionThreshold;
     this.m_density = def.density;
     this.m_isSensor = def.isSensor;
 
@@ -193,6 +206,7 @@ export class Fixture {
     return {
       friction: this.m_friction,
       restitution: this.m_restitution,
+      restitutionThreshold: this.m_restitutionThreshold,
       density: this.m_density,
       isSensor: this.m_isSensor,
 
@@ -327,6 +341,22 @@ export class Fixture {
    */
   setRestitution(restitution: number): void {
     this.m_restitution = restitution;
+  }
+
+  /**
+   * Get the minimum relative velocity for this fixture's elastic collisions.
+   */
+  getRestitutionThreshold(): number {
+    return this.m_restitutionThreshold;
+  }
+
+  /**
+   * Set the minimum relative velocity at which a collision with this fixture
+   * is treated as elastic. This will not update contacts that already exist.
+   * Set to 0 to make contacts elastic at any speed.
+   */
+  setRestitutionThreshold(threshold: number): void {
+    this.m_restitutionThreshold = threshold;
   }
 
   /**

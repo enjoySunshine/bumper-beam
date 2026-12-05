@@ -92,6 +92,15 @@ export function mixRestitution(restitution1: number, restitution2: number): numb
   return restitution1 > restitution2 ? restitution1 : restitution2;
 }
 
+/**
+ * Restitution threshold mixing law. Either fixture may demand that contacts
+ * stay elastic at lower speeds, so the smaller threshold wins. For example, a
+ * buffer beam with a threshold of 0 bounces even slow bodies back.
+ */
+export function mixRestitutionThreshold(threshold1: number, threshold2: number): number {
+  return threshold1 < threshold2 ? threshold1 : threshold2;
+}
+
 // TODO: move this to Settings?
 /** @internal */ const s_registers = [];
 
@@ -166,6 +175,7 @@ export class Contact {
   /** @internal */ m_toiFlag = false;
   /** @internal */ m_friction = 0.0;
   /** @internal */ m_restitution = 0.0;
+  /** @internal */ m_restitutionThreshold = 0.0;
   /** @internal */ m_tangentSpeed = 0.0;
   /** @internal This contact can be disabled (by user) */
   m_enabledFlag = true;
@@ -190,6 +200,7 @@ export class Contact {
   /** @internal */ v_tangentSpeed = 0;
   /** @internal */ v_friction = 0;
   /** @internal */ v_restitution = 0;
+  /** @internal */ v_restitutionThreshold = 0;
   /** @internal */ v_invMassA = 0;
   /** @internal */ v_invMassB = 0;
   /** @internal */ v_invIA = 0;
@@ -222,6 +233,10 @@ export class Contact {
 
     this.m_friction = mixFriction(this.m_fixtureA.m_friction, this.m_fixtureB.m_friction);
     this.m_restitution = mixRestitution(this.m_fixtureA.m_restitution, this.m_fixtureB.m_restitution);
+    this.m_restitutionThreshold = mixRestitutionThreshold(
+      this.m_fixtureA.m_restitutionThreshold,
+      this.m_fixtureB.m_restitutionThreshold,
+    );
   }
 
   /** @internal */
@@ -241,6 +256,7 @@ export class Contact {
     this.m_toiFlag = false;
     this.m_friction = 0;
     this.m_restitution = 0;
+    this.m_restitutionThreshold = 0;
     this.m_tangentSpeed = 0;
     this.m_enabledFlag = true;
     this.m_islandFlag = false;
@@ -261,6 +277,7 @@ export class Contact {
     this.v_tangentSpeed = 0;
     this.v_friction = 0;
     this.v_restitution = 0;
+    this.v_restitutionThreshold = 0;
     this.v_invMassA = 0;
     this.v_invMassB = 0;
     this.v_invIA = 0;
@@ -307,6 +324,7 @@ export class Contact {
 
     this.v_friction = this.m_friction;
     this.v_restitution = this.m_restitution;
+    this.v_restitutionThreshold = this.m_restitutionThreshold;
     this.v_tangentSpeed = this.m_tangentSpeed;
 
     this.v_pointCount = pointCount;
@@ -489,6 +507,34 @@ export class Contact {
     const fixtureB = this.m_fixtureB;
     if (fixtureA === null || fixtureB === null) return;
     this.m_restitution = mixRestitution(fixtureA.m_restitution, fixtureB.m_restitution);
+  }
+
+  /**
+   * Override the default restitution threshold mixture. You can call this in
+   * "pre-solve" callback. This value persists until set or reset.
+   */
+  setRestitutionThreshold(threshold: number): void {
+    this.m_restitutionThreshold = threshold;
+  }
+
+  /**
+   * Get the restitution threshold.
+   */
+  getRestitutionThreshold(): number {
+    return this.m_restitutionThreshold;
+  }
+
+  /**
+   * Reset the restitution threshold to the default value.
+   */
+  resetRestitutionThreshold(): void {
+    const fixtureA = this.m_fixtureA;
+    const fixtureB = this.m_fixtureB;
+    if (fixtureA === null || fixtureB === null) return;
+    this.m_restitutionThreshold = mixRestitutionThreshold(
+      fixtureA.m_restitutionThreshold,
+      fixtureB.m_restitutionThreshold,
+    );
   }
 
   /**
@@ -821,7 +867,7 @@ export class Contact {
       vRel += matrix.dotVec2(this.v_normal, matrix.crossNumVec2(temp, wB, vcp.rB));
       vRel -= matrix.dotVec2(this.v_normal, vA);
       vRel -= matrix.dotVec2(this.v_normal, matrix.crossNumVec2(temp, wA, vcp.rA));
-      if (vRel < -Settings.velocityThreshold) {
+      if (vRel < -this.v_restitutionThreshold) {
         vcp.velocityBias = -this.v_restitution * vRel;
       }
     }
